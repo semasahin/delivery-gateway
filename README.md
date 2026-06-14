@@ -56,7 +56,7 @@ Once the task is securely committed, a `DeliveryTaskCreatedEvent` is published. 
 
 ### Mechanism 3 — Scheduler-Based Retry with SKIP LOCKED (Crash Recovery & HA)
 
-A background scheduler acts as the system's "safety net" by periodically (every 5 minutes ) scanning for stuck PENDING or FAILED tasks. To support multi-instance environments (e.g., multiple Kubernetes Pods), the query utilizes FOR UPDATE SKIP LOCKED. This allows each instance to claim a unique batch of tasks without double-processing or blocking other instances. The scheduler automatically retries transient failures up to a configurable limit, providing a robust self-healing mechanism.
+A background scheduler acts as the system's "safety net" by periodically (every 5 minutes) scanning for stuck PENDING, FAILED, or stale PROCESSING tasks. To support multi-instance environments (e.g., multiple Kubernetes Pods), the query utilizes FOR UPDATE SKIP LOCKED. This allows each instance to claim a unique batch of tasks without double-processing or blocking other instances. The scheduler uses an `updated_at` threshold to correctly identify actively processing tasks vs. tasks that failed mid-flight, providing a robust self-healing mechanism.
 
 
 #### Retry Logic
@@ -126,11 +126,12 @@ docker-compose up -d
    ```
 ### Quick Start Guide
 
-1. Onboard: New e-commerce companies are registered via the Admin API, which generates a unique X-API-KEY for each integration.(The ApiKeyFilter strictly separates company data.)
-2. Authenticate: Add X-API-KEY: {your_key} to your headers for all /deliveries/ requests.
-3. Operations:
-     - POST /deliveries: Create a delivery 
-     - GET /deliveries: Search deliveries
+1. Onboard: New e-commerce companies are registered via the Admin API. Admin endpoints (`/admin/**`) are secured via `AdminApiKeyFilter` which requires the static `admin.api-key` (default: `admin-api-key-12345`) to be passed as `X-API-KEY` header.
+2. Integrate: The Admin API generates a unique `X-API-KEY` for each integration. The `ApiKeyFilter` strictly separates company data for non-admin endpoints.
+3. Authenticate: Add `X-API-KEY: {your_key}` to your headers for all `/deliveries/` requests.
+4. Operations:
+     - POST `/deliveries`: Create a delivery 
+     - GET `/deliveries`: Search deliveries
      - PATCH /deliveries/{id}/status: Update status.
      
 ## Notes 

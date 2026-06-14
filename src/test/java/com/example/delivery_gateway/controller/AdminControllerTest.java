@@ -1,20 +1,18 @@
 package com.example.delivery_gateway.controller;
 
-import com.example.delivery_gateway.domain.Company;
 import com.example.delivery_gateway.repository.CompanyRepository;
 import com.example.delivery_gateway.response.CompanyCreatedResponse;
 import com.example.delivery_gateway.service.AuditService;
 import com.example.delivery_gateway.service.CompanyService;
 import com.example.delivery_gateway.util.MessageService;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.anyString;
@@ -25,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AdminController.class)
+@TestPropertySource(properties = {"admin.api-key=master-admin-key"})
 class AdminControllerTest {
 
     @Autowired
@@ -43,17 +42,6 @@ class AdminControllerTest {
     private AuditService auditService;
 
     private final String ADMIN_KEY = "master-admin-key";
-
-    @BeforeEach
-    void setUp() {
-        Company admin = Company.builder()
-                .name("SystemAdmin")
-                .apiKey(ADMIN_KEY)
-                .active(true)
-                .build();
-
-        when(companyRepository.findByApiKey(ADMIN_KEY)).thenReturn(Optional.of(admin));
-    }
 
     @Test
     void it_should_add_company() throws Exception {

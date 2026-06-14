@@ -12,6 +12,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -26,8 +27,8 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "delivery_task", indexes = {
-        @Index(name = "idx_task_status", columnList = "status"),
-        @Index(name = "idx_task_created_at", columnList = "created_at")
+        @Index(name = "idx_task_created_at", columnList = "created_at"),
+        @Index(name = "idx_task_status_updated", columnList = "status, updated_at")
 })
 @Getter
 @Setter
@@ -66,4 +67,14 @@ public class DeliveryTask {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @PrePersist
+    protected void onCreate() {
+        if (this.createdAt == null) {
+            this.createdAt = LocalDateTime.now();
+        }
+        if (this.updatedAt == null) {
+            this.updatedAt = this.createdAt;
+        }
+    }
 }

@@ -21,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -47,6 +48,7 @@ class DeliveryServiceTest {
     @Mock private AsyncDeliveryProcessor asyncDeliveryProcessor;
     @Mock private MessageService messageService;
     @Mock private ObjectMapper objectMapper;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private DeliveryService deliveryService;
@@ -83,7 +85,7 @@ class DeliveryServiceTest {
 
         //Then
         verify(taskRepository).save(any(DeliveryTask.class));
-        verify(asyncDeliveryProcessor).processTask(any(), eq(mockRequest), eq(mockCompany));
+        verify(eventPublisher).publishEvent(any(com.example.delivery_gateway.event.DeliveryTaskCreatedEvent.class));
     }
 
     @Test

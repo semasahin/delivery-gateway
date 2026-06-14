@@ -15,8 +15,8 @@ public interface DeliveryTaskRepository extends JpaRepository<DeliveryTask, UUID
 
     @Query(value = """
             SELECT * FROM delivery_task
-            WHERE status IN ('PENDING', 'FAILED')
-              AND created_at < :cutoffTime
+            WHERE status IN ('PENDING', 'FAILED', 'PROCESSING')
+              AND updated_at < :cutoffTime
             ORDER BY created_at ASC
             LIMIT :batchSize
             FOR UPDATE SKIP LOCKED

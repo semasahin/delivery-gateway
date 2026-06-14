@@ -3,7 +3,6 @@ package com.example.delivery_gateway.controller;
 import com.example.delivery_gateway.domain.Company;
 import com.example.delivery_gateway.dto.DeliverySearchCriteria;
 import com.example.delivery_gateway.enums.DeliveryStatus;
-import com.example.delivery_gateway.exception.UnauthorizedException;
 import com.example.delivery_gateway.repository.CompanyRepository;
 import com.example.delivery_gateway.request.DeliveryRequest;
 import com.example.delivery_gateway.request.UpdateDeliveryStatusRequest;
@@ -21,7 +20,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -30,8 +28,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -130,12 +126,11 @@ class DeliveryControllerTest {
         when(deliveryService.listDeliveries(any(DeliverySearchCriteria.class), any(), eq(mockCompany)))
                 .thenReturn(page);
 
-        //When
+        //When & Then
         mockMvc.perform(get("/deliveries")
                         .header("X-API-KEY", API_KEY)
                         .param("page", "0")
                         .param("size", "10"))
-                // 3. Doğrulama (Then)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(deliveryId.toString()))
                 .andExpect(jsonPath("$.content[0].trackingNumber").value(trackingNo))
@@ -144,7 +139,6 @@ class DeliveryControllerTest {
                 .andExpect(jsonPath("$.content[0].createdAt").exists())
                 .andExpect(jsonPath("$.totalElements").value(1));
 
-        //Then
         verify(deliveryService).listDeliveries(any(DeliverySearchCriteria.class), any(Pageable.class), eq(mockCompany));
     }
 
@@ -156,12 +150,8 @@ class DeliveryControllerTest {
         when(messageService.getMessage(anyString())).thenReturn("Invalid API Key");
 
         // When & Then
-        UnauthorizedException exception = assertThrows(UnauthorizedException.class, () -> {
-            mockMvc.perform(get("/deliveries")
-                    .header("X-API-KEY", wrongKey));
-        });
-
-        assertEquals("Invalid API Key", exception.getMessage());
-        assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatus());
+        mockMvc.perform(get("/deliveries")
+                .header("X-API-KEY", wrongKey))
+                .andExpect(status().isUnauthorized());
     }
 }

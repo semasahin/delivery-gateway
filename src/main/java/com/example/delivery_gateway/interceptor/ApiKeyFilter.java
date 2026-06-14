@@ -8,15 +8,15 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import java.io.IOException;
 import java.util.Set;
 
 @Component
-@RequiredArgsConstructor
 public class ApiKeyFilter extends OncePerRequestFilter {
 
     public static final String COMPANY_ATTRIBUTE = "authenticatedCompany";
@@ -34,6 +34,15 @@ public class ApiKeyFilter extends OncePerRequestFilter {
 
     private final CompanyRepository companyRepository;
     private final MessageService messageService;
+    private final HandlerExceptionResolver exceptionResolver;
+
+    public ApiKeyFilter(CompanyRepository companyRepository,
+                        MessageService messageService,
+                        @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
+        this.companyRepository = companyRepository;
+        this.messageService = messageService;
+        this.exceptionResolver = exceptionResolver;
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -47,20 +56,24 @@ public class ApiKeyFilter extends OncePerRequestFilter {
 
         String apiKey = request.getHeader("X-API-KEY");
 
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new UnauthorizedException(messageService.getMessage("error.unauthorized.missing_key"));
+        try {
+            if (apiKey == null || apiKey.isBlank()) {
+                throw new UnauthorizedException(messageService.getMessage("error.unauthorized.missing_key"));
+            }
+
+            Company company = companyRepository.findByApiKey(apiKey)
+                    .orElseThrow(() -> new UnauthorizedException(messageService.getMessage("error.unauthorized.invalid_key")));
+
+            if (!company.isActive()) {
+                throw new UnauthorizedException(messageService.getMessage("error.unauthorized.inactive_key"));
+            }
+
+            request.setAttribute(COMPANY_ATTRIBUTE, company);
+
+            filterChain.doFilter(request, response);
+        } catch (UnauthorizedException ex) {
+            exceptionResolver.resolveException(request, response, null, ex);
         }
-
-        Company company = companyRepository.findByApiKey(apiKey)
-                .orElseThrow(() -> new UnauthorizedException(messageService.getMessage("error.unauthorized.invalid_key")));
-
-        if (!company.isActive()) {
-            throw new UnauthorizedException(messageService.getMessage("error.unauthorized.inactive_key"));
-        }
-
-        request.setAttribute(COMPANY_ATTRIBUTE, company);
-
-        filterChain.doFilter(request, response);
     }
 
     private boolean isPublicPath(String path) {

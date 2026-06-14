@@ -15,6 +15,7 @@ import com.example.delivery_gateway.repository.DeliveryRepository;
 import com.example.delivery_gateway.repository.DeliveryTaskRepository;
 import com.example.delivery_gateway.request.DeliveryRequest;
 import com.example.delivery_gateway.response.DeliveryResponse;
+import com.example.delivery_gateway.response.DeliveryTrackResponse;
 import com.example.delivery_gateway.specification.DeliverySpecification;
 import com.example.delivery_gateway.util.MessageService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -26,6 +27,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -108,6 +111,40 @@ public class DeliveryService {
         } catch (Exception e) {
             throw new BadRequestException(messageService.getMessage("error.bad_request.serialization"));
         }
+    }
+
+    public DeliveryTrackResponse getDeliveryByTrackingNumber(String trackingNumber, Company currentCompany) {
+        Optional<Delivery> deliveryOpt = deliveryRepository.findByTrackingNumber(trackingNumber);
+        if (deliveryOpt.isPresent()) {
+            Delivery delivery = deliveryOpt.get();
+            if (!delivery.getCompany().getId().equals(currentCompany.getId())) {
+                throw new UnauthorizedException(messageService.getMessage("error.unauthorized.invalid_key"));
+            }
+            return new DeliveryTrackResponse(
+                    delivery.getTrackingNumber(),
+                    delivery.getStatus(),
+                    delivery.getUpdatedAt() != null ? delivery.getUpdatedAt() : delivery.getCreatedAt()
+            );
+        }
+
+        Optional<DeliveryTask> taskOpt =
+                taskRepository.findTopByTrackingNumberAndCompanyOrderByCreatedAtDesc(trackingNumber, currentCompany);
+        if (taskOpt.isPresent()) {
+            DeliveryTask task = taskOpt.get();
+            DeliveryStatus mappedStatus = switch (task.getStatus()) {
+                case PENDING, PROCESSING -> DeliveryStatus.PROCESSING;
+                case FAILED -> DeliveryStatus.FAILED;
+                default -> DeliveryStatus.PROCESSING;
+            };
+
+            return new DeliveryTrackResponse(
+                    task.getTrackingNumber(),
+                    mappedStatus,
+                    task.getUpdatedAt() != null ? task.getUpdatedAt() : task.getCreatedAt()
+            );
+        }
+
+        throw new EntityNotFoundException(messageService.getMessage("error.not_found.tracking_number", trackingNumber));
     }
 
     private DeliveryResponse mapToResponse(Delivery delivery) {

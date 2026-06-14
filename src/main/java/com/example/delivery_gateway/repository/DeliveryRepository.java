@@ -12,5 +12,6 @@ import java.util.UUID;
 public interface DeliveryRepository extends JpaRepository<Delivery, UUID>, JpaSpecificationExecutor<Delivery> {
 
     boolean existsByTrackingNumber(String trackingNumber);
+
     Optional<Delivery> findByTrackingNumber(String trackingNumber);
 }

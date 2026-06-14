@@ -5,6 +5,7 @@ import com.example.delivery_gateway.dto.DeliverySearchCriteria;
 import com.example.delivery_gateway.request.DeliveryRequest;
 import com.example.delivery_gateway.request.UpdateDeliveryStatusRequest;
 import com.example.delivery_gateway.response.DeliveryResponse;
+import com.example.delivery_gateway.response.DeliveryTrackResponse;
 import com.example.delivery_gateway.service.DeliveryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -54,5 +55,12 @@ public class DeliveryController {
     ) {
         Pageable pageable = PageRequest.of(page, size);
         return ResponseEntity.ok(deliveryService.listDeliveries(criteria, pageable, company));
+    }
+
+    @GetMapping("/{trackingNumber}")
+    public ResponseEntity<DeliveryTrackResponse> getDelivery(
+            @PathVariable String trackingNumber,
+            @RequestAttribute("authenticatedCompany") Company company) {
+        return ResponseEntity.ok(deliveryService.getDeliveryByTrackingNumber(trackingNumber, company));
     }
 }

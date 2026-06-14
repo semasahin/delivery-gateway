@@ -132,7 +132,8 @@ docker-compose up -d
 4. Operations:
      - POST `/deliveries`: Create a delivery 
      - GET `/deliveries`: Search deliveries
-     - PATCH /deliveries/{id}/status: Update status.
+     - GET `/deliveries/{trackingNumber}`: Track delivery status (Seamlessly queries both the async task queue and completed deliveries to return real-time status)
+     - PATCH `/deliveries/{trackingNumber}/status`: Update status.
      
 ## Notes 
 - The AuditFilter automatically intercepts all relevant traffic (/admin, /deliveries). It captures the entire request/response cycle, including HTTP status codes, full JSON payloads, and the performing company's identity.

@@ -7,6 +7,7 @@ import com.example.delivery_gateway.repository.CompanyRepository;
 import com.example.delivery_gateway.request.DeliveryRequest;
 import com.example.delivery_gateway.request.UpdateDeliveryStatusRequest;
 import com.example.delivery_gateway.response.DeliveryResponse;
+import com.example.delivery_gateway.response.DeliveryTrackResponse;
 import com.example.delivery_gateway.service.AuditService;
 import com.example.delivery_gateway.service.DeliveryService;
 import com.example.delivery_gateway.util.MessageService;
@@ -153,5 +154,24 @@ class DeliveryControllerTest {
         mockMvc.perform(get("/deliveries")
                 .header("X-API-KEY", wrongKey))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void it_should_get_delivery_by_tracking_number() throws Exception {
+        // Given
+        String trackingNumber = "TR123";
+        DeliveryTrackResponse response = new DeliveryTrackResponse(
+                trackingNumber, DeliveryStatus.PROCESSING, LocalDateTime.now()
+        );
+
+        when(deliveryService.getDeliveryByTrackingNumber(trackingNumber, mockCompany)).thenReturn(response);
+
+        // When & Then
+        mockMvc.perform(get("/deliveries/{trackingNumber}", trackingNumber)
+                .header("X-API-KEY", API_KEY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trackingNumber").value(trackingNumber))
+                .andExpect(jsonPath("$.status").value("PROCESSING"))
+                .andExpect(jsonPath("$.updatedAt").exists());
     }
 }

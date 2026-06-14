@@ -13,6 +13,7 @@ import com.example.delivery_gateway.repository.DeliveryRepository;
 import com.example.delivery_gateway.repository.DeliveryTaskRepository;
 import com.example.delivery_gateway.request.DeliveryRequest;
 import com.example.delivery_gateway.response.DeliveryResponse;
+import com.example.delivery_gateway.response.DeliveryTrackResponse;
 import com.example.delivery_gateway.util.MessageService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -168,5 +169,71 @@ class DeliveryServiceTest {
         assertNotNull(result);
         assertEquals(1, result.getContent().size());
         verify(deliveryRepository).findAll(any(Specification.class), any(PageRequest.class));
+    }
+
+    @Test
+    void getDeliveryByTrackingNumber_it_should_return_delivery_if_exists() {
+        //Given
+        Delivery delivery = Delivery.builder().trackingNumber("TR-01").company(mockCompany).status(DeliveryStatus.IN_TRANSIT).build();
+        when(deliveryRepository.findByTrackingNumber("TR-01")).thenReturn(Optional.of(delivery));
+
+        //When
+        DeliveryTrackResponse response = deliveryService.getDeliveryByTrackingNumber("TR-01", mockCompany);
+
+        //Then
+        assertNotNull(response);
+        assertEquals("TR-01", response.trackingNumber());
+        assertEquals(DeliveryStatus.IN_TRANSIT, response.status());
+    }
+
+    @Test
+    void getDeliveryByTrackingNumber_it_should_throw_unauthorized_if_company_mismatches() {
+        //Given
+        Company otherCompany = Company.builder().id(UUID.randomUUID()).build();
+        Delivery delivery = Delivery.builder().trackingNumber("TR-01").company(otherCompany).build();
+        when(deliveryRepository.findByTrackingNumber("TR-01")).thenReturn(Optional.of(delivery));
+        when(messageService.getMessage(anyString())).thenReturn("Unauthorized");
+
+        //When & Then
+        assertThrows(UnauthorizedException.class, () ->
+                deliveryService.getDeliveryByTrackingNumber("TR-01", mockCompany)
+        );
+    }
+
+    @Test
+    void getDeliveryByTrackingNumber_it_should_return_processing_if_in_task_queue() {
+        //Given
+        when(deliveryRepository.findByTrackingNumber("TR-01")).thenReturn(Optional.empty());
+
+        DeliveryTask task = DeliveryTask.builder()
+                .trackingNumber("TR-01")
+                .company(mockCompany)
+                .status(com.example.delivery_gateway.enums.TaskStatus.PENDING)
+                .rawPayload("{\"deliveryAddress\":\"Istanbul\"}")
+                .build();
+        when(taskRepository.findTopByTrackingNumberAndCompanyOrderByCreatedAtDesc("TR-01", mockCompany))
+                .thenReturn(Optional.of(task));
+
+        //When
+        DeliveryTrackResponse response = deliveryService.getDeliveryByTrackingNumber("TR-01", mockCompany);
+
+        //Then
+        assertNotNull(response);
+        assertEquals("TR-01", response.trackingNumber());
+        assertEquals(DeliveryStatus.PROCESSING, response.status());
+    }
+
+    @Test
+    void getDeliveryByTrackingNumber_it_should_throw_not_found_if_nowhere() {
+        //Given
+        when(deliveryRepository.findByTrackingNumber("TR-01")).thenReturn(Optional.empty());
+        when(taskRepository.findTopByTrackingNumberAndCompanyOrderByCreatedAtDesc("TR-01", mockCompany))
+                .thenReturn(Optional.empty());
+        when(messageService.getMessage(anyString(), any())).thenReturn("Not Found");
+
+        //When & Then
+        assertThrows(EntityNotFoundException.class, () ->
+                deliveryService.getDeliveryByTrackingNumber("TR-01", mockCompany)
+        );
     }
 }
